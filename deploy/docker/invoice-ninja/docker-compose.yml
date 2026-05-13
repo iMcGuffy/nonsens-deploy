@@ -1,0 +1,45 @@
+services:
+  invoice-ninja-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - invoice_ninja_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  invoice-ninja-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - invoice_ninja_redis:/data
+
+  invoice-ninja:
+    image: invoiceninja/invoiceninja:5
+    restart: unless-stopped
+    depends_on:
+      invoice-ninja-db:
+        condition: service_healthy
+      invoice-ninja-redis:
+        condition: service_started
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3012:80"
+    volumes:
+      - invoice_ninja_public:/var/www/app/public
+      - invoice_ninja_storage:/var/www/app/storage
+
+volumes:
+  invoice_ninja_db:
+  invoice_ninja_redis:
+  invoice_ninja_public:
+  invoice_ninja_storage:
+

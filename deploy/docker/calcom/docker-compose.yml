@@ -1,0 +1,39 @@
+services:
+  calcom-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - calcom_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  calcom-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - calcom_redis:/data
+
+  calcom:
+    image: calcom/cal.com:v4.9.8
+    restart: unless-stopped
+    depends_on:
+      calcom-db:
+        condition: service_healthy
+      calcom-redis:
+        condition: service_started
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3018:3000"
+
+volumes:
+  calcom_postgres:
+  calcom_redis:
+
